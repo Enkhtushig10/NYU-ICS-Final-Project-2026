@@ -1,0 +1,8 @@
+[project]
+name = "ics-final-project"
+version = "0"
+authors = [
+    { name = "Yulin", email = "yp3232@163.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
