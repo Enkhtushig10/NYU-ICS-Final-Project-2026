@@ -5,4 +5,6 @@ authors = [
     { name = "Yulin", email = "yp3232@163.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "matplotlib>=3.10",
+]
