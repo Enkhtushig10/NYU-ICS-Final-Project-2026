@@ -54,6 +54,16 @@ class CacheResourceTooBig:
 
 CacheStatus = Union[CacheHit | CacheMiss | CacheResourceTooBig]
 
+@dataclass(frozen = True, kw_only = True)
+class BuiltMetrics:
+    cache_hit_ratio: float
+    byte_hit_ratio: float
+    average_response_time_ms: int
+    origin_server_traffic_bytes: int
+    cache_evictions: int
+    oversized_resource_requests: int
+    average_cache_utilization: float
+
 @dataclass
 class Metrics:
     cache_hit_count: int = 0
@@ -89,32 +99,29 @@ class Metrics:
                 self.oversized_resource_requests += 1
         self.request_count += 1
         self.request_bytes += resource.size_bytes
+
+    def build(self) -> BuiltMetrics:
+        return BuiltMetrics(
+            cache_hit_ratio = self.cache_hit_count / self.request_count,
+            byte_hit_ratio = self.cache_hit_bytes / self.request_bytes,
+            average_response_time_ms = self.response_time_ms_total / self.request_count,
+            origin_server_traffic_bytes = self.request_bytes - self.cache_hit_bytes,
+            cache_evictions = self.cache_evictions,
+            oversized_resource_requests = self.oversized_resource_requests,
+            average_cache_utilization = self.average_storage_utilization_total / self.request_count
+        )
     
-    # Yulin: There should be a code-reuse between render and as_dict, but I'm too lazy.
-
     def render(self) -> list[str]:
+        metrics = self.build()
         return [
-            f"Cache-hit ratio:             {self.cache_hit_count / self.request_count:.2%}",
-            f"Byte-hit ratio:              {self.cache_hit_bytes / self.request_bytes:.2%}",
-            f"Average response time:       {self.response_time_ms_total / self.request_count:.2f} ms",
-            f"Origin-server traffic:       {(self.request_bytes - self.cache_hit_bytes) / 1024:.2f} KB",
-            f"Cache evictions:             {self.cache_evictions}",
-            f"Oversized resource requests: {self.oversized_resource_requests}",
-            f"Average cache utilization:   {self.average_storage_utilization_total / self.request_count:.2%}"
+            f"Cache-hit ratio:             {metrics.cache_hit_ratio:.2%}",
+            f"Byte-hit ratio:              {metrics.byte_hit_ratio:.2%}",
+            f"Average response time:       {metrics.average_response_time_ms:.2f} ms",
+            f"Origin-server traffic:       {metrics.origin_server_traffic_bytes / 1024:.2f} KB",
+            f"Cache evictions:             {metrics.cache_evictions}",
+            f"Oversized resource requests: {metrics.oversized_resource_requests}",
+            f"Average cache utilization:   {metrics.average_cache_utilization:.2%}"
         ]
-
-    def as_dict(self) -> dict[str, float | int]:
-        request_count = self.request_count or 1
-        request_bytes = self.request_bytes or 1
-        return {
-            "cache_hit_ratio": self.cache_hit_count / request_count,
-            "byte_hit_ratio": self.cache_hit_bytes / request_bytes,
-            "average_response_time_ms": self.response_time_ms_total / request_count,
-            "origin_server_traffic_kib": (self.request_bytes - self.cache_hit_bytes) / 1024,
-            "cache_evictions": self.cache_evictions,
-            "oversized_resource_requests": self.oversized_resource_requests,
-            "average_cache_utilization": self.average_storage_utilization_total / request_count,
-        }
 
 @dataclass
 class PerformanceMetrics:

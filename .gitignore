@@ -2,6 +2,6 @@ __pycache__
 .venv
 videos
 results
-experiments
+experiments.csv
 drawings.py
 drawings
