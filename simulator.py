@@ -58,7 +58,7 @@ CacheStatus = Union[CacheHit | CacheMiss | CacheResourceTooBig]
 class BuiltMetrics:
     cache_hit_ratio: float
     byte_hit_ratio: float
-    average_response_time_ms: int
+    average_response_time_ms: float
     origin_server_traffic_bytes: int
     cache_evictions: int
     oversized_resource_requests: int
@@ -232,7 +232,10 @@ class LFUCacheSimulator(CacheSimulator):
     
     def on_request(self, resource: Resource) -> CacheStatus:
         if resource in self.cached_resources:
-            self.cached_resources[resource] += 1
+            # Yulin: re-inserting the resource to the end of the dict
+            #        maintains the order of last access and fulfills
+            #        the requirement of LRU tie-breaking policy.
+            self.cached_resources[resource] = self.cached_resources.pop(resource) + 1
             return CacheHit()
         
         evicted_count = 0
@@ -400,7 +403,7 @@ if __name__ == "__main__":
     parser.add_argument("--capacity", "-c", required = True, type = parse_capacity, help = "Cache capacity, e.g. 5MB, 512KB, or a raw byte count.")
     parser.add_argument("--policy", "-p", required = True, type = str.upper, choices = tuple(policies), help = "Cache replacement policy.")
     parser.add_argument("--resources", default = "resources.csv", help = "Resource catalog CSV file (Default: resources.csv).")
-    parser.add_argument("--hit-latency", default = 5, help = "Hit Latency in milliseconds.")
+    parser.add_argument("--hit-latency", default = 5, type = int, help = "Hit Latency in milliseconds (Default: 5).")
 
     args = parser.parse_args()
     cache = policies[args.policy](
